@@ -1,6 +1,6 @@
 use std::time::Duration;
 use tokio_util::sync::CancellationToken;
-use wiremock::matchers::{header, method, path};
+use wiremock::matchers::{body_partial_json, header, method, path};
 use wiremock::{Mock, MockServer, ResponseTemplate};
 use zyntax_core::{
     auto_language, builtin_persona, Prompt, PromptSpec, ProviderId, ProviderProfile, Speed,
@@ -252,6 +252,16 @@ async fn gemini_lists_only_models_that_can_generate() {
                     "supportedGenerationMethods": ["generateContent"]
                 },
                 {
+                    "name": "models/gemini-flash-latest",
+                    "displayName": "Gemini Flash Latest",
+                    "supportedGenerationMethods": ["generateContent"]
+                },
+                {
+                    "name": "models/gemini-2.5-flash-preview-tts",
+                    "displayName": "Gemini 2.5 Flash Preview TTS",
+                    "supportedGenerationMethods": ["generateContent"]
+                },
+                {
                     "name": "models/text-embedding-004",
                     "displayName": "Text Embedding",
                     "supportedGenerationMethods": ["embedContent"]
@@ -269,9 +279,13 @@ async fn gemini_lists_only_models_that_can_generate() {
 
     let models = provider.list_models().await.expect("lists");
 
-    assert_eq!(models.len(), 1, "embedding models cannot correct text");
-    assert_eq!(models[0].id, "gemini-2.5-flash");
-    assert_eq!(models[0].label, "Gemini 2.5 Flash");
+    assert_eq!(
+        models.len(),
+        1,
+        "retired, speech and embedding models cannot correct text: {models:?}"
+    );
+    assert_eq!(models[0].id, "gemini-flash-latest");
+    assert_eq!(models[0].label, "Gemini Flash Latest");
 }
 
 #[tokio::test]
@@ -415,6 +429,62 @@ async fn ollama_works_without_an_api_key() {
 
     assert_eq!(completion.text, "I don't think it's correct.");
     assert_eq!(completion.usage.output_tokens, 8);
+}
+
+#[tokio::test]
+async fn ollama_asks_thinking_models_to_answer_directly() {
+    let server = MockServer::start().await;
+
+    Mock::given(method("POST"))
+        .and(path("/api/chat"))
+        .and(body_partial_json(
+            serde_json::json!({ "think": false, "stream": false }),
+        ))
+        .respond_with(ResponseTemplate::new(200).set_body_json(serde_json::json!({
+            "message": { "role": "assistant", "content": "This is correct." },
+            "done": true,
+            "done_reason": "stop"
+        })))
+        .expect(1)
+        .mount(&server)
+        .await;
+
+    let provider = build(&profile(ProviderId::Ollama, &server.uri()), None).expect("builds");
+
+    let completion = provider
+        .complete(&request("qwen3.5:4b"), &CancellationToken::new())
+        .await
+        .expect("succeeds");
+
+    assert_eq!(completion.text, "This is correct.");
+}
+
+#[tokio::test]
+async fn ollama_names_a_model_that_is_not_installed() {
+    let server = MockServer::start().await;
+
+    Mock::given(method("POST"))
+        .and(path("/api/chat"))
+        .respond_with(ResponseTemplate::new(404).set_body_json(serde_json::json!({
+            "error": "model \"llama3.2\" not found, try pulling it first"
+        })))
+        .mount(&server)
+        .await;
+
+    let provider = build(&profile(ProviderId::Ollama, &server.uri()), None).expect("builds");
+
+    let error = provider
+        .complete(&request("llama3.2"), &CancellationToken::new())
+        .await
+        .expect_err("must fail");
+
+    assert_eq!(error.code(), "model_not_found");
+    assert!(error.to_string().contains("'llama3.2'"), "got {error}");
+    assert!(
+        error.remedy().contains("ollama pull llama3.2"),
+        "got {}",
+        error.remedy()
+    );
 }
 
 #[tokio::test]

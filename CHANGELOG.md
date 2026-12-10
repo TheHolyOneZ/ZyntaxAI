@@ -1,5 +1,57 @@
 # Changelog
 
+## 1.0.3
+
+Google shut down Gemini 2.5 Flash on 1 December 2026 and ZyntaxAI still picked it by default, so new
+Gemini users got an error on their first correction. This release moves to a model Google keeps
+current, makes Ollama easier to set up, and gives the app a look that matches its icon.
+
+### Fixed
+
+- **New Gemini users got "the model 'gemini-2' is not available".** Two bugs at once. The default
+  model was `gemini-2.5-flash`, which Google shut down on 1 December 2026 and now only serves to
+  accounts that used it before. And the error cut the model name at the first dot, so it named a
+  model that does not exist. The default is now `gemini-flash-latest`, settings that still point at
+  a shut-down Gemini model move to it when the app starts, and the error names the full model. (#3)
+- **Thinking models on Ollama could paste their reasoning into your document, or stop halfway.**
+  `qwen3.5:4b`, the model Ollama's own setup suggests, thinks before it answers. ZyntaxAI now asks
+  Ollama to answer directly, and drops a `<think>` block at the start of a reply from any provider.
+  (#2)
+- **A missing Ollama model was reported without its name.** Ollama sends its errors in a different
+  shape from the cloud providers. The message now names the model and says to run
+  `ollama pull <name>`. (#2)
+- **Typing in the Endpoint field saved the settings on every key press**, and each save reloaded
+  the window's state, so fast typing could lose characters. It now saves when you leave the field
+  or press Enter, and loads the model list from the new address.
+- **A setting that failed to save was undone without a word.** The window now says what went wrong
+  and how to fix it.
+- **The overlay highlighted a changed line break as an empty green box**, and "Show what was
+  removed" counted the added words as well. Changes that are only spaces or line breaks are no
+  longer highlighted, and the count is the number of removed words.
+- Error messages now start with a capital letter in the overlay, the settings window and
+  notifications.
+
+### Added
+
+- **Test model** in Providers & models sends one short sentence with a few typos and shows the
+  answer, or the exact error and how to fix it. (#2, #3)
+- **A warning when your model is not in the provider's list**, with a button to switch to one that
+  is. For Ollama, a short name like `llama3.2` now matches the installed `llama3.2:latest`. (#3)
+- **Ollama setup steps** in Providers & models when Ollama is not running or has no model yet, with
+  the download link and the one command to run. (#2)
+- **A button on the overlay's error card** that opens the settings panel where the fix is, for
+  example Providers & models for a missing key or model.
+
+### Changed
+
+- The Gemini model list leaves out speech, image and embedding models and the ones Google has shut
+  down, since none of them can correct text. (#3)
+- **A look that matches the icon.** The accent colour is now the cyan of the ZyntaxAI logo instead of
+  a stock indigo, and the interface uses Atkinson Hyperlegible, a typeface made so that characters
+  people mix up, like l, I and 1 or O and 0, look different. That helps when you check a correction
+  letter by letter. Section labels are no longer set in capitals.
+- The Ollama example model is now `qwen3.5:4b`, the one Ollama itself suggests.
+
 ## 1.0.2
 
 A hotkey has to let go of its own keys. Both bugs below are the same mistake at opposite ends of a

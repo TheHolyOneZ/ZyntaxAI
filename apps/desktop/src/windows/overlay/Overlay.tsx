@@ -1,9 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { getCurrentWindow, LogicalSize } from "@tauri-apps/api/window";
-import { Check, CircleAlert, Copy, RotateCcw, X } from "lucide-react";
+import { Check, CircleAlert, Copy, RotateCcw, Settings2, X } from "lucide-react";
 import { Button } from "@/components/ui";
 import { cn } from "@/lib/cn";
-import { count, duration } from "@/lib/format";
+import { removedCount, shownSegments } from "@/lib/diff";
+import { settingsLinkFor } from "@/lib/errors";
+import { count, duration, sentence } from "@/lib/format";
 import {
   EVENTS,
   ipc,
@@ -29,7 +31,6 @@ export function Overlay() {
   const [applied, setApplied] = useState(false);
   const cardRef = useRef<HTMLDivElement>(null);
 
-
   const dismiss = useCallback(() => {
     void ipc.cancelFix();
     void ipc.dismissOverlay();
@@ -41,11 +42,8 @@ export function Overlay() {
     try {
       await ipc.applyFix(state.outcome.corrected, state.outcome.original, "replace");
 
-
       setTimeout(() => void ipc.dismissOverlay(), 450);
     } catch {
-
-
       setApplied(false);
     }
   }, [state, applied]);
@@ -63,7 +61,6 @@ export function Overlay() {
 
   useEffect(() => {
     void ipc.getPersonas().then(setPersonas);
-
 
     void ipc.getSettings().then(({ appearance }) => {
       const root = document.documentElement;
@@ -94,7 +91,6 @@ export function Overlay() {
     };
   }, []);
 
-
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
@@ -108,7 +104,6 @@ export function Overlay() {
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [apply, dismiss]);
-
 
   useEffect(() => {
     const card = cardRef.current;
@@ -132,7 +127,7 @@ export function Overlay() {
         className="w-full overflow-hidden rounded-xl border border-line bg-surface shadow-overlay"
       >
         <header className="drag-region flex items-center gap-2 border-b border-line-subtle px-3 py-2">
-          <span className="text-2xs font-medium tracking-wide text-faint uppercase">ZyntaxAI</span>
+          <span className="text-xs font-medium text-faint">ZyntaxAI</span>
 
           {state.status === "done" ? (
             <PersonaSwitcher personas={personas} onSwitch={retry} />
@@ -171,12 +166,27 @@ function Working() {
 }
 
 function Failure({ error }: { error: FixError }) {
+  const link = settingsLinkFor(error.code);
   return (
     <div className="flex items-start gap-3 px-4 py-3.5">
       <CircleAlert className="mt-0.5 size-4 shrink-0 text-danger" />
-      <div className="min-w-0">
-        <p className="text-sm text-fg">{error.message}</p>
+      <div className="min-w-0 flex-1">
+        <p className="text-sm text-fg">{sentence(error.message)}</p>
         <p className="mt-1 text-xs leading-relaxed text-muted">{error.remedy}</p>
+        {link ? (
+          <Button
+            variant="secondary"
+            size="sm"
+            className="mt-3"
+            onClick={() => {
+              void ipc.openSettingsPanel(link.panel);
+              void ipc.dismissOverlay();
+            }}
+          >
+            <Settings2 />
+            {link.label}
+          </Button>
+        ) : null}
       </div>
     </div>
   );
@@ -194,7 +204,7 @@ function Result({
   onCopy: () => void;
 }) {
   const [showRemoved, setShowRemoved] = useState(false);
-  const changes = outcome.diff.filter((segment) => segment.kind !== "equal").length;
+  const removed = removedCount(outcome.diff);
 
   return (
     <>
@@ -215,12 +225,13 @@ function Result({
           {duration(outcome.elapsedMs)}
         </span>
 
-        {outcome.changed ? (
+        {outcome.changed && removed > 0 ? (
           <button
             onClick={() => setShowRemoved((shown) => !shown)}
+            aria-pressed={showRemoved}
             className="text-2xs text-faint transition-colors duration-fast ease-out hover:text-muted"
           >
-            {showRemoved ? "Hide what was removed" : `Show what was removed (${changes})`}
+            {showRemoved ? "Hide what was removed" : `Show what was removed (${removed})`}
           </button>
         ) : null}
 
@@ -239,37 +250,34 @@ function Result({
   );
 }
 
-
 function Diff({ segments, showRemoved }: { segments: DiffSegment[]; showRemoved: boolean }) {
   return (
     <p className="whitespace-pre-wrap">
-      {segments.map((segment, index) => {
-        if (segment.kind === "equal") {
+      {shownSegments(segments, showRemoved).map((segment, index) => {
+        if (segment.kind === "same") {
           return <span key={index}>{segment.text}</span>;
         }
 
-        if (segment.kind === "delete") {
-          if (!showRemoved) return null;
+        if (segment.kind === "removed") {
           return (
-            <span
+            <del
               key={index}
               className="rounded-sm bg-diff-del-bg px-0.5 text-diff-del line-through"
             >
               {segment.text}
-            </span>
+            </del>
           );
         }
 
         return (
-          <span key={index} className="rounded-sm bg-diff-add-bg px-0.5 text-diff-add">
+          <ins key={index} className="rounded-sm bg-diff-add-bg px-0.5 text-diff-add no-underline">
             {segment.text}
-          </span>
+          </ins>
         );
       })}
     </p>
   );
 }
-
 
 function PersonaSwitcher({
   personas,

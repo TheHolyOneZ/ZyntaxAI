@@ -70,7 +70,6 @@ impl Provider for OpenAiCompatible {
             ],
             "temperature": request.prompt.params.temperature,
 
-
             "max_tokens": request.prompt.params.max_output_tokens,
         });
 

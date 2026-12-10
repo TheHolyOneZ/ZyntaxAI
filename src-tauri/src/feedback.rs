@@ -58,7 +58,19 @@ fn show(app: &AppHandle, body: String, sound: bool) {
 const SOUND: &str = "default";
 
 pub fn notify_failure(app: &AppHandle, error: &FixError) {
-    show(app, format!("{}\n{}", error.message, error.remedy), false);
+    show(
+        app,
+        format!("{}\n{}", sentence_case(&error.message), error.remedy),
+        false,
+    );
+}
+
+fn sentence_case(text: &str) -> String {
+    let mut chars = text.chars();
+    match chars.next() {
+        Some(first) => first.to_uppercase().chain(chars).collect(),
+        None => String::new(),
+    }
 }
 
 fn summarise(text: &str) -> String {
@@ -90,6 +102,16 @@ mod tests {
         let summary = summarise(&"word ".repeat(200));
         assert!(summary.chars().count() <= 121);
         assert!(summary.ends_with('…'));
+    }
+
+    #[test]
+    fn an_error_message_starts_with_a_capital_letter() {
+        assert_eq!(
+            sentence_case("the model 'gemini-2.5-flash' is not available"),
+            "The model 'gemini-2.5-flash' is not available"
+        );
+        assert_eq!(sentence_case(""), "");
+        assert_eq!(sentence_case("Already fine"), "Already fine");
     }
 
     #[test]

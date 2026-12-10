@@ -29,7 +29,6 @@ export function BehaviorPanel() {
   const setBehavior = (patch: Partial<typeof behavior>) =>
     void update({ behavior: { ...behavior, ...patch } });
 
-
   const outputModes = [
     { value: "review", label: "Show me first", hint: "default" },
     { value: "replace", label: "Replace the selection", disabled: !canInject },

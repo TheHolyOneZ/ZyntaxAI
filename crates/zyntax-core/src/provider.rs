@@ -63,9 +63,22 @@ impl ProviderId {
 
     pub const fn default_model(self) -> &'static str {
         match self {
-            ProviderId::Gemini => "gemini-2.5-flash",
+            ProviderId::Gemini => "gemini-flash-latest",
             ProviderId::OpenAiCompatible => "gpt-4o-mini",
             ProviderId::Ollama => "llama3.2",
+        }
+    }
+
+    pub fn is_retired_model(self, model: &str) -> bool {
+        match self {
+            ProviderId::Gemini => {
+                let model = model.trim().trim_start_matches("models/");
+                RETIRED_GEMINI_MODELS.contains(&model)
+                    || RETIRED_GEMINI_PREFIXES
+                        .iter()
+                        .any(|prefix| model.starts_with(prefix))
+            }
+            ProviderId::OpenAiCompatible | ProviderId::Ollama => false,
         }
     }
 
@@ -75,6 +88,23 @@ impl ProviderId {
         ProviderId::Ollama,
     ];
 }
+
+const RETIRED_GEMINI_MODELS: [&str; 6] = [
+    "gemini-pro",
+    "gemini-pro-vision",
+    "gemini-2.5-flash",
+    "gemini-2.5-pro",
+    "gemini-3-pro-preview",
+    "gemini-3.1-flash-lite-preview",
+];
+
+const RETIRED_GEMINI_PREFIXES: [&str; 5] = [
+    "gemini-1.0-",
+    "gemini-1.5-",
+    "gemini-2.0-",
+    "gemini-2.5-flash-preview-",
+    "gemini-2.5-pro-preview-",
+];
 
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
@@ -172,6 +202,51 @@ mod tests {
             model: "llama3.2".to_owned(),
         };
         assert_eq!(profile.base_url(), ProviderId::Ollama.default_base_url());
+    }
+
+    #[test]
+    fn the_default_gemini_model_follows_googles_latest_flash() {
+        assert_eq!(ProviderId::Gemini.default_model(), "gemini-flash-latest");
+        assert!(!ProviderId::Gemini.is_retired_model(ProviderId::Gemini.default_model()));
+    }
+
+    #[test]
+    fn gemini_models_google_has_shut_down_are_recognised() {
+        for model in [
+            "gemini-2.5-flash",
+            "gemini-2.5-pro",
+            "models/gemini-2.5-flash",
+            "gemini-2.0-flash",
+            "gemini-2.0-flash-lite-001",
+            "gemini-1.5-flash-latest",
+            "gemini-pro",
+            "gemini-2.5-flash-preview-05-20",
+            "gemini-3-pro-preview",
+        ] {
+            assert!(ProviderId::Gemini.is_retired_model(model), "{model}");
+        }
+    }
+
+    #[test]
+    fn gemini_models_that_still_work_are_kept() {
+        for model in [
+            "gemini-flash-latest",
+            "gemini-flash-lite-latest",
+            "gemini-pro-latest",
+            "gemini-2.5-flash-lite",
+            "gemini-2.5-flash-image",
+            "gemini-3.5-flash-lite",
+            "gemini-3.8-flash",
+            "gemini-3.1-pro-preview",
+        ] {
+            assert!(!ProviderId::Gemini.is_retired_model(model), "{model}");
+        }
+    }
+
+    #[test]
+    fn other_providers_never_retire_a_model_on_their_own() {
+        assert!(!ProviderId::Ollama.is_retired_model("gemini-2.5-flash"));
+        assert!(!ProviderId::OpenAiCompatible.is_retired_model("gemini-2.0-flash"));
     }
 
     #[test]

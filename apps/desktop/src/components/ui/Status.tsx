@@ -11,7 +11,6 @@ const DOT_TONES: Record<Tone, string> = {
   danger: "bg-danger",
 };
 
-
 export function StatusDot({
   tone = "neutral",
   children,
@@ -37,7 +36,6 @@ const CALLOUT_TONES: Record<Tone, string> = {
   danger: "border-danger/35 bg-danger-subtle text-fg",
 };
 
-
 const ICON_TONES: Record<Tone, string> = {
   neutral: "text-faint",
   accent: "text-accent",
@@ -45,7 +43,6 @@ const ICON_TONES: Record<Tone, string> = {
   warning: "text-warning",
   danger: "text-danger",
 };
-
 
 export function Callout({
   tone = "neutral",
@@ -84,7 +81,6 @@ export function Callout({
   );
 }
 
-
 export function EmptyState({
   icon,
   title,
@@ -107,7 +103,6 @@ export function EmptyState({
     </div>
   );
 }
-
 
 export function Skeleton({ className }: { className?: string }) {
   return <div className={cn("animate-skeleton rounded-md bg-hover", className)} />;

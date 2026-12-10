@@ -12,12 +12,12 @@ export function SystemPanel() {
   const settings = useAppStore((state) => state.settings);
   const capabilities = useAppStore((state) => state.capabilities);
   const update = useAppStore((state) => state.update);
+  const clearSaveError = useAppStore((state) => state.clearSaveError);
   const refreshStats = useAppStore((state) => state.refreshStats);
 
   const [autostart, setAutostart] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const [confirmClear, setConfirmClear] = useState(false);
-
 
   useEffect(() => {
     void ipc.isAutostartEnabled().then(setAutostart);
@@ -31,7 +31,11 @@ export function SystemPanel() {
     try {
       await ipc.setAutostart(enabled);
       setAutostart(enabled);
-      await update({ system: { ...system, startWithOs: enabled } });
+      const failure = await update({ system: { ...system, startWithOs: enabled } });
+      if (failure) {
+        clearSaveError();
+        throw failure;
+      }
     } catch (error) {
       setProblem(toFixError(error).remedy);
       setAutostart(await ipc.isAutostartEnabled());
@@ -161,7 +165,6 @@ export function SystemPanel() {
   );
 }
 
-
 function UpdatesSection() {
   const settings = useAppStore((state) => state.settings);
   const update = useAppStore((state) => state.update);
@@ -200,8 +203,6 @@ function UpdatesSection() {
     setState("installing");
     setFailure(null);
     try {
-
-
       await ipc.installUpdate();
     } catch (error) {
       setFailure(toFixError(error));
@@ -294,8 +295,6 @@ function UpdatesSection() {
       ) : null}
 
       {failure ? (
-
-
         <Callout
           tone="danger"
           icon={<CircleAlert />}
@@ -334,7 +333,6 @@ function CapabilityLine({
     </div>
   );
 }
-
 
 const DISPLAY_SERVER_LABELS: Record<DisplayServer, string> = {
   windows: "Windows",

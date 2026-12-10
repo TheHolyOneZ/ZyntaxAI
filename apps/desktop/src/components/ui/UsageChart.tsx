@@ -3,7 +3,6 @@ import { cn } from "@/lib/cn";
 import { count } from "@/lib/format";
 import type { DailyUsage } from "@/lib/bindings/DailyUsage";
 
-
 export function UsageChart({ data }: { data: DailyUsage[] }) {
   const [hovered, setHovered] = useState<number | null>(null);
 
@@ -17,7 +16,7 @@ export function UsageChart({ data }: { data: DailyUsage[] }) {
   return (
     <figure className="m-0">
       <figcaption className="mb-3 flex items-baseline justify-between gap-4">
-        <span className="text-xs font-medium tracking-wide text-muted uppercase">
+        <span className="text-sm font-semibold text-muted">
           Tokens per day
         </span>
         <span data-numeric className="text-2xs text-faint">
@@ -58,7 +57,6 @@ export function UsageChart({ data }: { data: DailyUsage[] }) {
                   onFocus={() => setHovered(index)}
                   onBlur={() => setHovered(null)}
                   aria-label={`${formatDay(day.day)}: ${day.tokens} tokens, ${day.fixes} corrections`}
-
 
                   className="group relative flex h-full max-w-6 flex-1 items-end"
                 >
@@ -109,7 +107,6 @@ export function UsageChart({ data }: { data: DailyUsage[] }) {
     </figure>
   );
 }
-
 
 function niceCeiling(peak: number): number {
   if (peak <= 0) return 0;

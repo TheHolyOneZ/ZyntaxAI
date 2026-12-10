@@ -65,6 +65,7 @@ impl Provider for Ollama {
                 { "role": "user", "content": request.prompt.user },
             ],
             "stream": false,
+            "think": false,
             "options": {
                 "temperature": request.prompt.params.temperature,
                 "num_predict": request.prompt.params.max_output_tokens,

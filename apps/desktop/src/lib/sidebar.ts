@@ -1,15 +1,11 @@
-
-
 import type { SidebarCategory } from "./bindings/SidebarCategory";
 import type { SidebarLayout } from "./bindings/SidebarLayout";
 
 export type { SidebarCategory, SidebarLayout };
 
-
 function clone(layout: SidebarLayout): SidebarLayout {
   return { categories: layout.categories.map((c) => ({ ...c, items: [...c.items] })) };
 }
-
 
 function detach(layout: SidebarLayout, item: string): SidebarLayout {
   for (const category of layout.categories) {
@@ -17,7 +13,6 @@ function detach(layout: SidebarLayout, item: string): SidebarLayout {
   }
   return layout;
 }
-
 
 export function moveItem(
   layout: SidebarLayout,
@@ -33,7 +28,6 @@ export function moveItem(
   return next;
 }
 
-
 export function moveItemToCategory(
   layout: SidebarLayout,
   item: string,
@@ -42,7 +36,6 @@ export function moveItemToCategory(
   const target = layout.categories.find((c) => c.id === categoryId);
   return moveItem(layout, item, categoryId, target ? target.items.length : 0);
 }
-
 
 export function moveCategory(
   layout: SidebarLayout,
@@ -92,7 +85,6 @@ export function addCategory(layout: SidebarLayout, name: string): SidebarLayout 
   return next;
 }
 
-
 export function deleteCategory(layout: SidebarLayout, categoryId: string): SidebarLayout {
   if (layout.categories.length <= 1) return layout;
 
@@ -105,7 +97,6 @@ export function deleteCategory(layout: SidebarLayout, categoryId: string): Sideb
   if (removed && survivor) survivor.items.push(...removed.items);
   return next;
 }
-
 
 export function moveItemBy(
   layout: SidebarLayout,
@@ -134,7 +125,6 @@ export function moveItemBy(
 
   return next ? moveItem(layout, item, next.id, 0) : layout;
 }
-
 
 export function categoryOf(layout: SidebarLayout, item: string): SidebarCategory | undefined {
   return layout.categories.find((c) => c.items.includes(item));

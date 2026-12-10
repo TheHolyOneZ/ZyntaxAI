@@ -172,7 +172,6 @@ function PathRow({ label, value }: { label: string; value: string | undefined })
   );
 }
 
-
 function Mark({ className }: { className?: string }) {
   return <img src={logo} alt="" className={cn("rounded-xl", className)} />;
 }

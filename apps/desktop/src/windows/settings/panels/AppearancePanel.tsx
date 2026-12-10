@@ -9,13 +9,11 @@ const THEMES = [
   { value: "light", label: "Light" },
 ];
 
-
 const OPACITY_MIN = 40;
 
 export function AppearancePanel() {
   const settings = useAppStore((state) => state.settings);
   const update = useAppStore((state) => state.update);
-
 
   const [dragging, setDragging] = useState<number | null>(null);
 
@@ -50,7 +48,6 @@ export function AppearancePanel() {
                 min={OPACITY_MIN}
                 max={100}
                 aria-label="Window opacity"
-
 
                 onValueChange={(opacity) => {
                   setDragging(opacity);

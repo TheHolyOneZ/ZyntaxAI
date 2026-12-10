@@ -3,10 +3,14 @@ use crate::{events, fix, hotkeys, updates, windows};
 use serde::Serialize;
 use tauri::{AppHandle, Emitter, Manager, State};
 use tauri_plugin_autostart::ManagerExt;
+use tokio_util::sync::CancellationToken;
 use ts_rs::TS;
-use zyntax_core::{Language, ModelPricing, OutputMode, Persona, ProviderId, ProviderProfile};
+use zyntax_core::{
+    clean_model_output, Language, ModelPricing, OutputMode, Persona, PromptSpec, ProviderId,
+    ProviderProfile, Speed,
+};
 use zyntax_platform::{Capabilities, Hotkey};
-use zyntax_providers::ModelInfo;
+use zyntax_providers::{CompletionRequest, ModelInfo};
 use zyntax_store::{AppSettings, FixRecord, SecretBackend, Stats, UsageSummary};
 
 use crate::fix::FixError;
@@ -96,25 +100,82 @@ pub fn get_hotkey_status(state: State<'_, AppState>) -> crate::hotkeys::HotkeySt
         .clone()
 }
 
+fn profile_and_key(app: &AppHandle, provider: ProviderId) -> (ProviderProfile, Option<String>) {
+    let state = app.state::<AppState>();
+    let settings = state.settings();
+    let profile = settings
+        .providers
+        .iter()
+        .find(|p| p.id == provider)
+        .cloned()
+        .unwrap_or_else(|| ProviderProfile::new(provider));
+    let key = state.secrets.get(provider.slug()).ok().flatten();
+    (profile, key)
+}
+
 #[tauri::command]
 pub async fn list_models(app: AppHandle, provider: ProviderId) -> CommandResult<Vec<ModelInfo>> {
-    let (profile, api_key) = {
-        let state = app.state::<AppState>();
-        let settings = state.settings();
-        let profile = settings
-            .providers
-            .iter()
-            .find(|p| p.id == provider)
-            .cloned()
-            .unwrap_or_else(|| ProviderProfile::new(provider));
-        let key = state.secrets.get(provider.slug()).ok().flatten();
-        (profile, key)
-    };
+    let (profile, api_key) = profile_and_key(&app, provider);
 
     zyntax_providers::build(&profile, api_key)?
         .list_models()
         .await
         .map_err(FixError::from)
+}
+
+pub const TEST_SENTENCE: &str = "Thsi sentense has two mistaks.";
+
+#[derive(Debug, Clone, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct ModelCheck {
+    pub model: String,
+    pub original: String,
+    pub corrected: String,
+    #[ts(type = "number")]
+    pub elapsed_ms: u64,
+}
+
+#[tauri::command]
+pub async fn test_model(app: AppHandle, provider: ProviderId) -> CommandResult<ModelCheck> {
+    let (profile, api_key) = profile_and_key(&app, provider);
+
+    let persona = zyntax_core::builtin_persona(zyntax_core::DEFAULT_PERSONA_ID)
+        .expect("the default persona is always built in");
+    let prompt = PromptSpec {
+        persona: &persona,
+        language: &zyntax_core::auto_language(),
+        translate: false,
+        speed: Speed::Fast,
+    }
+    .build(TEST_SENTENCE)?;
+
+    let started = std::time::Instant::now();
+    let completion = zyntax_providers::build(&profile, api_key)?
+        .complete(
+            &CompletionRequest {
+                model: profile.model.clone(),
+                prompt,
+            },
+            &CancellationToken::new(),
+        )
+        .await
+        .inspect_err(|err| {
+            tracing::warn!(model = %profile.model, %err, "model test failed");
+        })?;
+
+    tracing::info!(
+        provider = profile.id.slug(),
+        model = %profile.model,
+        "model test passed"
+    );
+
+    Ok(ModelCheck {
+        model: profile.model,
+        original: TEST_SENTENCE.to_owned(),
+        corrected: clean_model_output(&completion.text, TEST_SENTENCE),
+        elapsed_ms: started.elapsed().as_millis().min(u128::from(u64::MAX)) as u64,
+    })
 }
 
 #[tauri::command]
@@ -446,6 +507,12 @@ pub fn show_settings_window(app: AppHandle) {
     windows::show_settings(&app);
 }
 
+#[tauri::command]
+pub fn open_settings_panel(app: AppHandle, panel: String) {
+    windows::show_settings(&app);
+    let _ = app.emit_to(events::MAIN_WINDOW, events::OPEN_PANEL, panel);
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -469,6 +536,21 @@ mod tests {
         if start_of_local_day(morning) + SECONDS_PER_DAY > later {
             assert_eq!(start_of_local_day(morning), start_of_local_day(later));
         }
+    }
+
+    #[test]
+    fn the_test_sentence_is_something_the_prompt_accepts() {
+        let persona = zyntax_core::builtin_persona(zyntax_core::DEFAULT_PERSONA_ID).unwrap();
+        let prompt = PromptSpec {
+            persona: &persona,
+            language: &zyntax_core::auto_language(),
+            translate: false,
+            speed: Speed::Fast,
+        }
+        .build(TEST_SENTENCE)
+        .expect("the test sentence builds a prompt");
+
+        assert!(prompt.user.contains(TEST_SENTENCE));
     }
 
     #[test]

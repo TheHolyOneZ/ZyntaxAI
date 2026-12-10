@@ -1,5 +1,3 @@
-
-
 import { create } from "zustand";
 import {
   ipc,
@@ -27,7 +25,6 @@ interface AppStore {
 
   availableUpdate: UpdateInfo | null;
 
-
   loading: boolean;
 
   saveError: FixError | null;
@@ -37,7 +34,7 @@ interface AppStore {
   refreshStats: () => Promise<void>;
   setAvailableUpdate: (update: UpdateInfo | null) => void;
 
-  update: (patch: Partial<AppSettings>) => Promise<void>;
+  update: (patch: Partial<AppSettings>) => Promise<FixError | null>;
   clearSaveError: () => void;
 }
 
@@ -55,8 +52,6 @@ export const useAppStore = create<AppStore>((set, get) => ({
   saveError: null,
 
   hydrate: async () => {
-
-
     const [
       settings,
       capabilities,
@@ -101,10 +96,9 @@ export const useAppStore = create<AppStore>((set, get) => ({
 
   update: async (patch) => {
     const current = get().settings;
-    if (!current) return;
+    if (!current) return null;
 
     const next = { ...current, ...patch };
-
 
     set({ settings: next, saveError: null });
 
@@ -113,23 +107,22 @@ export const useAppStore = create<AppStore>((set, get) => ({
 
       set({ settings: saved });
 
-
       const [personas, languages, hotkeyStatus] = await Promise.all([
         ipc.getPersonas(),
         ipc.getLanguages(),
         ipc.getHotkeyStatus(),
       ]);
       set({ personas, languages, hotkeyStatus });
+      return null;
     } catch (error) {
       const failure = toFixError(error);
       set({ settings: current, saveError: failure });
-      throw failure;
+      return failure;
     }
   },
 
   clearSaveError: () => set({ saveError: null }),
 }));
-
 
 export function useSettings(): AppSettings {
   const settings = useAppStore((state) => state.settings);

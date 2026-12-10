@@ -13,6 +13,10 @@ pub fn clean_model_output(raw: &str, original: &str) -> String {
 
     let mut body = text.trim();
 
+    if !original.contains("<think>") {
+        body = strip_reasoning(body);
+    }
+
     if !original.trim_start().starts_with("```") {
         if let Some(unfenced) = strip_code_fence(body) {
             body = unfenced;
@@ -23,6 +27,16 @@ pub fn clean_model_output(raw: &str, original: &str) -> String {
     let trailing = &original[original.trim_end().len()..];
 
     format!("{leading}{body}{trailing}")
+}
+
+fn strip_reasoning(text: &str) -> &str {
+    let Some(rest) = text.strip_prefix("<think>") else {
+        return text;
+    };
+    match rest.split_once("</think>") {
+        Some((_, answer)) => answer.trim(),
+        None => text,
+    }
 }
 
 fn strip_code_fence(text: &str) -> Option<&str> {
@@ -49,6 +63,26 @@ mod tests {
     fn strips_echoed_delimiters() {
         let raw = "<<<ZYNTAX_TEXT>>>\nI don't know.\n<<</ZYNTAX_TEXT>>>";
         assert_eq!(clean_model_output(raw, "i dont know."), "I don't know.");
+    }
+
+    #[test]
+    fn drops_the_reasoning_a_thinking_model_put_before_the_answer() {
+        let raw =
+            "<think>\nThe user wrote dont, which needs an apostrophe.\n</think>\n\nI don't know.";
+        assert_eq!(clean_model_output(raw, "i dont know."), "I don't know.");
+    }
+
+    #[test]
+    fn keeps_think_tags_the_user_selected() {
+        let original = "<think>draft</think> the rest";
+        let raw = "<think>Draft</think> The rest.";
+        assert_eq!(clean_model_output(raw, original), raw);
+    }
+
+    #[test]
+    fn an_unclosed_think_tag_is_left_for_the_user_to_see() {
+        let raw = "<think>still going";
+        assert_eq!(clean_model_output(raw, "still going"), raw);
     }
 
     #[test]

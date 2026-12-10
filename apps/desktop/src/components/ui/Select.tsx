@@ -42,7 +42,9 @@ export function Select({
           className,
         )}
       >
-        <RSelect.Value placeholder={placeholder} />
+        <span className="min-w-0 flex-1 truncate text-left">
+          <RSelect.Value placeholder={placeholder} />
+        </span>
         <RSelect.Icon asChild>
           <ChevronDown className="size-3.5 shrink-0 text-faint" />
         </RSelect.Icon>

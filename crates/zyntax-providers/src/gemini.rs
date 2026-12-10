@@ -55,6 +55,8 @@ impl Provider for Gemini {
                     .supported_generation_methods
                     .iter()
                     .any(|method| method == "generateContent")
+                    && is_text_model(model.short_name())
+                    && !ID.is_retired_model(model.short_name())
             })
             .map(|model| ModelInfo {
                 id: model.short_name().to_owned(),
@@ -107,6 +109,25 @@ impl Provider for Gemini {
         })
         .await
     }
+}
+
+const NOT_FOR_TEXT: [&str; 11] = [
+    "tts",
+    "image",
+    "embedding",
+    "native-audio",
+    "live",
+    "robotics",
+    "computer-use",
+    "aqa",
+    "veo",
+    "imagen",
+    "lyria",
+];
+
+fn is_text_model(id: &str) -> bool {
+    let id = id.to_ascii_lowercase();
+    !NOT_FOR_TEXT.iter().any(|kind| id.contains(kind))
 }
 
 fn parse_completion(payload: GenerateContentResponse) -> Result<Completion, ProviderError> {
@@ -312,6 +333,30 @@ mod tests {
             "candidates": [{ "content": { "parts": [] }, "finishReason": "STOP" }]
         }));
         assert!(matches!(result, Err(ProviderError::Malformed(_))));
+    }
+
+    #[test]
+    fn only_models_that_write_text_are_offered() {
+        for id in [
+            "gemini-flash-latest",
+            "gemini-3.5-flash-lite",
+            "gemini-3.8-flash",
+            "gemma-3-27b-it",
+        ] {
+            assert!(is_text_model(id), "{id}");
+        }
+        for id in [
+            "gemini-2.5-flash-preview-tts",
+            "gemini-2.5-flash-image",
+            "gemini-embedding-001",
+            "gemini-2.5-flash-native-audio-preview-12-2025",
+            "gemini-4-live",
+            "gemini-robotics-er-2-preview",
+            "gemini-2.5-computer-use-preview-10-2025",
+            "aqa",
+        ] {
+            assert!(!is_text_model(id), "{id}");
+        }
     }
 
     #[test]
