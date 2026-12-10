@@ -1,9 +1,5 @@
 name: Release
 
-# Builds Windows and macOS, signs them, and attaches one zip per platform to a
-# DRAFT release. A draft is readable only by people with write access and
-# creates no tag, so nothing is public. Nothing goes to an Actions artifact —
-# those can be downloaded by anyone on a public repository.
 
 on:
   workflow_dispatch:
