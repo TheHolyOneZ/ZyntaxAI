@@ -20,6 +20,14 @@ current, makes Ollama easier to set up, and gives the app a look that matches it
 - **A missing Ollama model was reported without its name.** Ollama sends its errors in a different
   shape from the cloud providers. The message now names the model and says to run
   `ollama pull <name>`. (#2)
+- **On KDE Plasma (Wayland) the hotkey did nothing.** KDE only hands out global shortcuts to apps
+  it can name, and ZyntaxAI never told it its name, so the shortcut was refused and the Hotkeys panel
+  still said it was set. ZyntaxAI now registers itself with the desktop (through a hidden
+  `dev.theholyonez.zyntaxai.desktop` file in `~/.local/share/applications`), and if the desktop
+  still refuses, the Hotkeys panel says so and what to do instead.
+- **On KDE Plasma and GNOME, installing `wtype` broke Replace.** Neither desktop supports what
+  `wtype` needs, but ZyntaxAI picked it whenever it was installed. It now uses `ydotool` there, and
+  the System panel says to install `ydotool` instead of `wtype`.
 - **Typing in the Endpoint field saved the settings on every key press**, and each save reloaded
   the window's state, so fast typing could lose characters. It now saves when you leave the field
   or press Enter, and loads the model list from the new address.

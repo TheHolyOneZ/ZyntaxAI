@@ -17,8 +17,6 @@ tokio.workspace = true
 tokio-util.workspace = true
 tracing.workspace = true
 ts-rs.workspace = true
-# rustls rather than native-tls: no OpenSSL system dependency on any platform,
-# which is what makes a single cross-platform build practical.
 reqwest = { version = "0.12", default-features = false, features = [
   "json",
   "rustls-tls",
@@ -27,6 +25,4 @@ reqwest = { version = "0.12", default-features = false, features = [
 
 [dev-dependencies]
 wiremock = "0.6"
-# `test-util` provides the paused clock, so retry-backoff tests assert the
-# schedule instead of actually sleeping through it.
 tokio = { workspace = true, features = ["rt-multi-thread", "macros", "time", "test-util"] }

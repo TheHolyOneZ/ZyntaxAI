@@ -33,6 +33,7 @@ interface AppStore {
 
   refreshStats: () => Promise<void>;
   setAvailableUpdate: (update: UpdateInfo | null) => void;
+  setHotkeyStatus: (status: HotkeyStatus) => void;
 
   update: (patch: Partial<AppSettings>) => Promise<FixError | null>;
   clearSaveError: () => void;
@@ -93,6 +94,7 @@ export const useAppStore = create<AppStore>((set, get) => ({
   },
 
   setAvailableUpdate: (availableUpdate) => set({ availableUpdate }),
+  setHotkeyStatus: (hotkeyStatus) => set({ hotkeyStatus }),
 
   update: async (patch) => {
     const current = get().settings;

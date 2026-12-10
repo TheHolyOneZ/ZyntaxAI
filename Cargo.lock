@@ -126,14 +126,14 @@ dependencies = [
 
 [[package]]
 name = "ashpd"
-version = "0.10.3"
+version = "0.11.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "de3d60bee1a1d38c2077030f4788e1b4e31058d2e79a8cfc8f2b440bd44db290"
+checksum = "d2f3f79755c74fd155000314eb349864caa787c6592eace6c6882dad873d9c39"
 dependencies = [
  "enumflags2",
  "futures-channel",
  "futures-util",
- "rand 0.8.7",
+ "rand 0.9.5",
  "serde",
  "serde_repr",
  "tokio",
@@ -6841,6 +6841,7 @@ dependencies = [
  "serde",
  "tempfile",
  "thiserror 2.0.19",
+ "tokio",
  "tracing",
  "ts-rs",
  "zyntax-core",

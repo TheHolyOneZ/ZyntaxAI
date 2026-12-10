@@ -19,7 +19,7 @@ import { Button, Callout, StatusDot, Switch } from "@/components/ui";
 import { Sidebar, type SidebarEntry } from "@/components/ui/Sidebar";
 import { ResizeEdges, Titlebar } from "@/components/ui/Titlebar";
 import { useAppStore } from "@/store/useAppStore";
-import { EVENTS, on, type UpdateInfo } from "@/lib/ipc";
+import { EVENTS, on, type HotkeyStatus, type UpdateInfo } from "@/lib/ipc";
 import { relativeTime, sentence } from "@/lib/format";
 import { AboutPanel } from "./panels/AboutPanel";
 import { AppearancePanel } from "./panels/AppearancePanel";
@@ -74,6 +74,7 @@ export function App() {
   const update = useAppStore((state) => state.update);
   const availableUpdate = useAppStore((state) => state.availableUpdate);
   const setAvailableUpdate = useAppStore((state) => state.setAvailableUpdate);
+  const setHotkeyStatus = useAppStore((state) => state.setHotkeyStatus);
   const saveError = useAppStore((state) => state.saveError);
   const clearSaveError = useAppStore((state) => state.clearSaveError);
 
@@ -107,6 +108,13 @@ export function App() {
   useEffect(() => {
     clearSaveError();
   }, [section, clearSaveError]);
+
+  useEffect(() => {
+    const unlisten = on<HotkeyStatus>(EVENTS.hotkeyStatus, setHotkeyStatus);
+    return () => {
+      void unlisten.then((off) => off());
+    };
+  }, [setHotkeyStatus]);
 
   useEffect(() => {
     const unlisten = on<UpdateInfo>(EVENTS.updateAvailable, setAvailableUpdate);

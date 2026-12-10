@@ -127,6 +127,7 @@ export const EVENTS = {
   updateAvailable: "zyntax://update-available",
   updateProgress: "zyntax://update-progress",
   openPanel: "zyntax://open-panel",
+  hotkeyStatus: "zyntax://hotkey-status",
 } as const;
 
 export function on<T>(event: string, handler: (payload: T) => void): Promise<UnlistenFn> {

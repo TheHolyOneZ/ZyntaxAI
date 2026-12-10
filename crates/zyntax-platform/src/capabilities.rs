@@ -142,7 +142,7 @@ impl Capabilities {
             DisplayServer::Wayland => {
                 let mut notes = Vec::new();
 
-                let injection = if env.has_wtype {
+                let injection = if env.has_wtype && env.compositor_has_virtual_keyboard {
                     InjectionBackend::Wtype
                 } else if env.has_ydotool {
                     InjectionBackend::Ydotool
@@ -151,6 +151,14 @@ impl Capabilities {
                 };
 
                 if injection == InjectionBackend::None {
+                    let remedy = if env.compositor_has_virtual_keyboard {
+                        "Install `wtype` to enable them. If your compositor does not support it, \
+                         `ydotool` works everywhere but needs its daemon running."
+                    } else {
+                        "KDE Plasma and GNOME do not support `wtype`. Install `ydotool` and start \
+                         its service with `systemctl --user enable --now ydotool`, then restart \
+                         ZyntaxAI."
+                    };
                     notes.push(CapabilityNote {
                         severity: NoteSeverity::Degraded,
                         title: "Cannot type into other applications".to_owned(),
@@ -158,12 +166,7 @@ impl Capabilities {
                                  window. Replace, Append and Prepend are unavailable, so \
                                  corrections are put on your clipboard instead."
                             .to_owned(),
-                        remedy: Some(
-                            "Install `wtype` to enable them. If your compositor does not \
-                             support it, `ydotool` works everywhere but needs its daemon \
-                             running."
-                                .to_owned(),
-                        ),
+                        remedy: Some(remedy.to_owned()),
                     });
                 }
 
@@ -218,6 +221,7 @@ pub struct Environment {
     pub display_server: DisplayServer,
     pub has_wtype: bool,
     pub has_ydotool: bool,
+    pub compositor_has_virtual_keyboard: bool,
     pub has_global_shortcuts_portal: bool,
     pub has_wlr_data_control: bool,
     pub macos_accessibility_granted: bool,
@@ -229,6 +233,11 @@ impl Environment {
         Self {
             has_wtype: binary_exists("wtype"),
             has_ydotool: binary_exists("ydotool"),
+            compositor_has_virtual_keyboard: desktop_has_virtual_keyboard(
+                std::env::var("XDG_CURRENT_DESKTOP")
+                    .as_deref()
+                    .unwrap_or(""),
+            ),
             has_global_shortcuts_portal: global_shortcuts_portal_present(),
             has_wlr_data_control: primary_selection_is_readable(display_server),
             macos_accessibility_granted: macos_accessibility_granted(),
@@ -242,11 +251,19 @@ impl Environment {
             display_server,
             has_wtype: false,
             has_ydotool: false,
+            compositor_has_virtual_keyboard: true,
             has_global_shortcuts_portal: false,
             has_wlr_data_control: false,
             macos_accessibility_granted: true,
         }
     }
+}
+
+fn desktop_has_virtual_keyboard(current_desktop: &str) -> bool {
+    !current_desktop.split(':').any(|desktop| {
+        let desktop = desktop.trim().to_ascii_lowercase();
+        desktop == "kde" || desktop == "gnome"
+    })
 }
 
 fn detect_display_server() -> DisplayServer {
@@ -394,6 +411,50 @@ mod tests {
             Capabilities::from_environment(&env).injection,
             InjectionBackend::Wtype
         );
+    }
+
+    #[test]
+    fn kde_and_gnome_are_known_to_lack_the_protocol_wtype_needs() {
+        for desktop in ["KDE", "GNOME", "ubuntu:GNOME", "kde"] {
+            assert!(!desktop_has_virtual_keyboard(desktop), "{desktop}");
+        }
+        for desktop in ["Hyprland", "sway", "river", "wlroots", ""] {
+            assert!(desktop_has_virtual_keyboard(desktop), "{desktop}");
+        }
+    }
+
+    #[test]
+    fn on_kde_ydotool_is_used_even_when_wtype_is_installed() {
+        let env = Environment {
+            has_wtype: true,
+            has_ydotool: true,
+            compositor_has_virtual_keyboard: false,
+            ..Environment::for_test(DisplayServer::Wayland)
+        };
+        assert_eq!(
+            Capabilities::from_environment(&env).injection,
+            InjectionBackend::Ydotool
+        );
+    }
+
+    #[test]
+    fn on_kde_with_only_wtype_the_note_points_at_ydotool() {
+        let env = Environment {
+            has_wtype: true,
+            compositor_has_virtual_keyboard: false,
+            ..Environment::for_test(DisplayServer::Wayland)
+        };
+        let caps = Capabilities::from_environment(&env);
+
+        assert_eq!(caps.injection, InjectionBackend::None);
+        let note = caps
+            .notes
+            .iter()
+            .find(|n| n.title.contains("type into"))
+            .expect("the user must be told why replace is unavailable");
+        assert!(note.remedy.as_ref().is_some_and(
+            |r| r.contains("ydotool") && r.contains("systemctl --user enable --now ydotool")
+        ));
     }
 
     #[test]

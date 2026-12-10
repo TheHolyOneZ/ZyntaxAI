@@ -23,10 +23,7 @@ keyring = { version = "3", features = [
   "windows-native",
   "sync-secret-service",
 ] }
-# `bundled` compiles SQLite in, so there is no system libsqlite3 to depend on
-# when packaging for Windows or building an AppImage.
 rusqlite = { version = "0.32", features = ["bundled", "time"] }
-# Fallback secret storage for headless Linux with no Secret Service running.
 aes-gcm = "0.10"
 rand = "0.8"
 
