@@ -36,6 +36,7 @@ pub fn map_status(provider: ProviderId, status: StatusCode, body: &str) -> Provi
     match status.as_u16() {
         401 | 403 => ProviderError::Auth { provider },
         404 => ProviderError::ModelNotFound {
+            provider,
             model: extract_model_hint(body),
         },
         429 => ProviderError::RateLimited { retry_after: None },
@@ -174,10 +175,14 @@ fn looks_like_an_auth_failure(body: &str) -> bool {
 
 fn extract_model_hint(body: &str) -> Option<String> {
     let value: serde_json::Value = serde_json::from_str(body).ok()?;
-    let message = value
-        .pointer("/error/message")
-        .or_else(|| value.pointer("/message"))?
-        .as_str()?;
+    let message = [
+        value.pointer("/error/message"),
+        value.pointer("/message"),
+        value.pointer("/error"),
+    ]
+    .into_iter()
+    .flatten()
+    .find_map(serde_json::Value::as_str)?;
 
     if let Some(start) = message.find(['\'', '"']) {
         let rest = &message[start + 1..];
@@ -187,11 +192,12 @@ fn extract_model_hint(body: &str) -> Option<String> {
     }
 
     let after = message.split("models/").nth(1)?;
-    let name: String = after
+    let word: String = after
         .chars()
-        .take_while(|c| !c.is_whitespace() && *c != ',' && *c != '.')
+        .take_while(|c| !c.is_whitespace() && *c != ',' && *c != ';' && *c != ':')
         .collect();
-    (!name.is_empty()).then_some(name)
+    let name = word.trim_end_matches(['.', ')', '!', '?']);
+    (!name.is_empty()).then(|| name.to_owned())
 }
 
 #[cfg(test)]
@@ -251,6 +257,33 @@ mod tests {
         let error = map_status(ProviderId::Gemini, StatusCode::NOT_FOUND, body);
         assert!(
             error.to_string().contains("gemini-9-does-not-exist"),
+            "got: {error}"
+        );
+    }
+
+    #[test]
+    fn a_model_name_with_dots_is_not_cut_at_the_first_dot() {
+        let body = r#"{"error":{"code":404,"message":"models/gemini-2.5-flash is not found for API version v1beta, or is not supported for generateContent. Call ListModels to see the list of available models and their supported methods.","status":"NOT_FOUND"}}"#;
+        let error = map_status(ProviderId::Gemini, StatusCode::NOT_FOUND, body);
+        assert_eq!(
+            error.to_string(),
+            "the model 'gemini-2.5-flash' is not available"
+        );
+    }
+
+    #[test]
+    fn a_model_name_at_the_end_of_a_sentence_loses_the_full_stop() {
+        let body = r#"{"error":{"message":"This model models/gemini-2.5-flash is no longer available to new users. Please update your code to use a newer model."}}"#;
+        let error = map_status(ProviderId::Gemini, StatusCode::NOT_FOUND, body);
+        assert!(
+            error.to_string().contains("'gemini-2.5-flash'"),
+            "got: {error}"
+        );
+
+        let body = r#"{"error":{"message":"Requested entity was not found: models/gemini-3.5-flash-lite."}}"#;
+        let error = map_status(ProviderId::Gemini, StatusCode::NOT_FOUND, body);
+        assert!(
+            error.to_string().contains("'gemini-3.5-flash-lite'"),
             "got: {error}"
         );
     }

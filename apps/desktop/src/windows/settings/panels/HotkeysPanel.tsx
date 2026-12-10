@@ -10,6 +10,7 @@ export function HotkeysPanel() {
   const status = useAppStore((state) => state.hotkeyStatus);
   const capabilities = useAppStore((state) => state.capabilities);
   const update = useAppStore((state) => state.update);
+  const clearSaveError = useAppStore((state) => state.clearSaveError);
 
   const [recording, setRecording] = useState(false);
   const [candidate, setCandidate] = useState<string | null>(null);
@@ -23,14 +24,15 @@ export function HotkeysPanel() {
 
   const commit = useCallback(
     async (accelerator: string) => {
-      try {
-        await update({ hotkey: accelerator });
+      const failure = await update({ hotkey: accelerator });
+      if (failure) {
+        clearSaveError();
+        setProblem(failure.message);
+      } else {
         stopRecording();
-      } catch (error) {
-        setProblem(toFixError(error).message);
       }
     },
-    [update, stopRecording],
+    [update, clearSaveError, stopRecording],
   );
 
   if (!settings || !capabilities) return null;
@@ -131,7 +133,6 @@ export function HotkeysPanel() {
   );
 }
 
-
 function HotkeyRecorder({
   recording,
   display,
@@ -175,7 +176,6 @@ function HotkeyRecorder({
 
       const key = normaliseKey(event);
       if (!key) {
-
         onCandidate(modifiers.length ? `${modifiers.join(" + ")} + …` : null);
         return;
       }
@@ -222,7 +222,6 @@ function HotkeyRecorder({
   );
 }
 
-
 function normaliseKey(event: KeyboardEvent): string | null {
   const { key, code } = event;
 
@@ -251,7 +250,6 @@ function normaliseKey(event: KeyboardEvent): string | null {
     ";": "Semicolon",
   };
   if (named[key]) return named[key];
-
 
   const letter = /^Key([A-Z])$/.exec(code);
   if (letter?.[1]) return letter[1];

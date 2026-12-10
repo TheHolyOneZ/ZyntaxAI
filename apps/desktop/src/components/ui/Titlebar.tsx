@@ -3,7 +3,6 @@ import { getCurrentWindow } from "@tauri-apps/api/window";
 import { Minus, Square, Copy, X } from "lucide-react";
 import { cn } from "@/lib/cn";
 
-
 const IS_MAC = typeof navigator !== "undefined" && /Mac/i.test(navigator.userAgent);
 
 export function Titlebar({ children }: { children?: ReactNode }) {
@@ -24,7 +23,6 @@ export function Titlebar({ children }: { children?: ReactNode }) {
       void unlisten.then((off) => off());
     };
   }, [appWindow]);
-
 
   const controls = (
     <div className="flex items-center">
@@ -105,7 +103,6 @@ function WindowButton({
     </button>
   );
 }
-
 
 export function ResizeEdges() {
   const appWindow = getCurrentWindow();

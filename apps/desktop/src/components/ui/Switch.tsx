@@ -26,7 +26,7 @@ export function Switch({ checked, onCheckedChange, disabled, id, ...aria }: Swit
     >
       <RSwitch.Thumb
         className={cn(
-          "pointer-events-none block size-3.5 rounded-full bg-white shadow-sm",
+          "pointer-events-none block size-3.5 rounded-full bg-white shadow-sm data-[state=checked]:bg-on-accent",
           "transition-transform duration-fast ease-out",
           "translate-x-0.5 data-[state=checked]:translate-x-[0.875rem]",
         )}

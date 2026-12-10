@@ -1,5 +1,15 @@
-import { useCallback, useEffect, useState } from "react";
-import { CircleAlert, CircleCheck, ExternalLink, Eye, EyeOff, Info, RefreshCw } from "lucide-react";
+import { useCallback, useEffect, useState, type ReactNode } from "react";
+import {
+  CircleAlert,
+  CircleCheck,
+  Download,
+  ExternalLink,
+  Eye,
+  EyeOff,
+  Info,
+  Play,
+  RefreshCw,
+} from "lucide-react";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import {
   Button,
@@ -12,8 +22,19 @@ import {
   Skeleton,
 } from "@/components/ui";
 import { cn } from "@/lib/cn";
-import { ipc, toFixError, type ModelInfo, type ProviderId } from "@/lib/ipc";
+import { duration, sentence } from "@/lib/format";
+import {
+  ipc,
+  toFixError,
+  type FixError,
+  type ModelCheck,
+  type ModelInfo,
+  type ProviderId,
+} from "@/lib/ipc";
+import { findModel, suggestModel } from "@/lib/models";
 import { useAppStore } from "@/store/useAppStore";
+
+const OLLAMA_STARTER = "qwen3.5:4b";
 
 const PROVIDERS: {
   id: ProviderId;
@@ -22,6 +43,7 @@ const PROVIDERS: {
   keyUrl?: string;
   docsUrl: string;
   note: string;
+  listNote: string;
 }[] = [
   {
     id: "gemini",
@@ -30,6 +52,7 @@ const PROVIDERS: {
     keyUrl: "https://aistudio.google.com/app/apikey",
     docsUrl: "https://ai.google.dev/gemini-api/docs/models",
     note: "A free tier is available and is enough for everyday use.",
+    listNote: "The text models your key can use, fetched from Google.",
   },
   {
     id: "openAiCompatible",
@@ -37,7 +60,8 @@ const PROVIDERS: {
     needsKey: true,
     keyUrl: "https://platform.openai.com/api-keys",
     docsUrl: "https://platform.openai.com/docs/models",
-    note: "Works with OpenAI, OpenRouter, Groq, LM Studio and anything else speaking the same API — set the endpoint below.",
+    note: "Works with OpenAI, OpenRouter, Groq, LM Studio and anything else speaking the same API. Set the endpoint below.",
+    listNote: "Fetched from the endpoint below.",
   },
   {
     id: "ollama",
@@ -45,8 +69,15 @@ const PROVIDERS: {
     needsKey: false,
     docsUrl: "https://ollama.com/library",
     note: "Runs entirely on your machine. No API key, no network, and your text never leaves the computer.",
+    listNote: "The models installed on this machine. Refreshes when you come back to this window.",
   },
 ];
+
+type Check =
+  | { status: "idle" }
+  | { status: "running" }
+  | { status: "passed"; result: ModelCheck }
+  | { status: "failed"; error: FixError };
 
 export function ProvidersPanel() {
   const settings = useAppStore((state) => state.settings);
@@ -54,16 +85,20 @@ export function ProvidersPanel() {
   const update = useAppStore((state) => state.update);
 
   const [models, setModels] = useState<ModelInfo[] | null>(null);
-  const [modelsError, setModelsError] = useState<string | null>(null);
+  const [modelsError, setModelsError] = useState<FixError | null>(null);
   const [loadingModels, setLoadingModels] = useState(false);
   const [hasKey, setHasKey] = useState(false);
   const [keyDraft, setKeyDraft] = useState("");
   const [keyVisible, setKeyVisible] = useState(false);
   const [keySaved, setKeySaved] = useState(false);
+  const [endpointDraft, setEndpointDraft] = useState("");
+  const [check, setCheck] = useState<Check>({ status: "idle" });
 
   const active = settings?.activeProvider ?? "gemini";
   const meta = PROVIDERS.find((provider) => provider.id === active) ?? PROVIDERS[0]!;
   const profile = settings?.providers.find((p) => p.id === active);
+  const savedEndpoint = profile?.baseUrl ?? "";
+  const savedModel = profile?.model ?? "";
 
   useEffect(() => {
     setModels(null);
@@ -73,38 +108,45 @@ export function ProvidersPanel() {
     void ipc.hasApiKey(active).then(setHasKey);
   }, [active]);
 
+  useEffect(() => {
+    setEndpointDraft(savedEndpoint);
+  }, [active, savedEndpoint]);
+
+  useEffect(() => {
+    setCheck({ status: "idle" });
+  }, [active, savedModel, savedEndpoint]);
+
   const loadModels = useCallback(async () => {
     setLoadingModels(true);
     setModelsError(null);
     try {
       setModels(await ipc.listModels(active));
     } catch (error) {
-      const failure = toFixError(error);
-      setModelsError(`${failure.message} ${failure.remedy}`);
+      setModelsError(toFixError(error));
       setModels([]);
     } finally {
       setLoadingModels(false);
     }
   }, [active]);
 
+  const canList = !meta.needsKey || hasKey;
 
   useEffect(() => {
-    if (!meta.needsKey || hasKey) void loadModels();
-  }, [meta.needsKey, hasKey, loadModels]);
-
+    if (canList) void loadModels();
+  }, [canList, loadModels]);
 
   useEffect(() => {
     const refresh = () => {
-      if (!meta.needsKey || hasKey) void loadModels();
+      if (canList) void loadModels();
     };
     window.addEventListener("focus", refresh);
     return () => window.removeEventListener("focus", refresh);
-  }, [meta.needsKey, hasKey, loadModels]);
+  }, [canList, loadModels]);
 
   if (!settings || !profile) return null;
 
   const setProfile = (patch: Partial<typeof profile>) =>
-    void update({
+    update({
       providers: settings.providers.map((p) => (p.id === active ? { ...p, ...patch } : p)),
     });
 
@@ -116,15 +158,37 @@ export function ProvidersPanel() {
     await loadModels();
   };
 
-  const modelOptions = (models ?? []).map((model) => ({
-    value: model.id,
-    label: model.label,
-  }));
+  const commitEndpoint = async () => {
+    const next = endpointDraft.trim();
+    if (next === savedEndpoint) return;
+    await setProfile({ baseUrl: next.length > 0 ? next : null });
+    if (canList) await loadModels();
+  };
 
+  const runCheck = async () => {
+    setCheck({ status: "running" });
+    try {
+      setCheck({ status: "passed", result: await ipc.testModel(active) });
+    } catch (error) {
+      setCheck({ status: "failed", error: toFixError(error) });
+    }
+  };
 
-  if (!modelOptions.some((option) => option.value === profile.model)) {
-    modelOptions.unshift({ value: profile.model, label: profile.model });
+  const listed = models ?? [];
+  const current = findModel(active, listed, profile.model);
+  const modelOptions = listed.map((model) => ({ value: model.id, label: model.label }));
+  if (!current) {
+    modelOptions.unshift({
+      value: profile.model,
+      label: models && listed.length > 0 ? `${profile.model} (not offered)` : profile.model,
+    });
   }
+
+  const missing = !current && !modelsError && models !== null && listed.length > 0;
+  const suggestion = missing ? suggestModel(active, listed) : undefined;
+  const ollamaUnreachable = active === "ollama" && modelsError?.code === "network";
+  const ollamaEmpty = active === "ollama" && !modelsError && models !== null && listed.length === 0;
+  const endpoint = profile.baseUrl || DEFAULT_ENDPOINTS[active];
 
   return (
     <Panel
@@ -145,7 +209,7 @@ export function ProvidersPanel() {
             <span className="flex items-center gap-2">
               <span className="text-sm font-medium text-fg">{provider.label}</span>
               {provider.id === active ? (
-                <span className="text-2xs text-accent">Active</span>
+                <span className="text-2xs font-medium text-accent">Active</span>
               ) : null}
               {!provider.needsKey ? (
                 <span className="text-2xs text-faint">no key needed</span>
@@ -172,7 +236,13 @@ export function ProvidersPanel() {
             }
             stacked
             control={
-              <div className="flex gap-2">
+              <form
+                className="flex gap-2"
+                onSubmit={(event) => {
+                  event.preventDefault();
+                  if (keyDraft.trim().length > 0) void saveKey();
+                }}
+              >
                 <Input
                   type={keyVisible ? "text" : "password"}
                   value={keyDraft}
@@ -193,14 +263,10 @@ export function ProvidersPanel() {
                 >
                   {keyVisible ? <EyeOff /> : <Eye />}
                 </Button>
-                <Button
-                  variant="primary"
-                  disabled={keyDraft.trim().length === 0}
-                  onClick={() => void saveKey()}
-                >
+                <Button type="submit" variant="primary" disabled={keyDraft.trim().length === 0}>
                   Save
                 </Button>
-              </div>
+              </form>
             }
           />
 
@@ -232,19 +298,15 @@ export function ProvidersPanel() {
       <SettingGroup title="Model">
         <SettingRow
           label="Model"
-          description={
-            active === "ollama"
-              ? "Lists the models installed on this machine. Refreshes when you return to this window."
-              : "Fetched live from the provider, so the list never goes stale."
-          }
+          description={canList ? meta.listNote : "Save an API key above to load the list."}
           control={
             <div className="flex w-64 items-center gap-2">
               {models === null && loadingModels ? (
                 <Skeleton className="h-control-md flex-1" />
               ) : (
                 <Select
-                  value={profile.model}
-                  onValueChange={(model) => setProfile({ model })}
+                  value={current?.id ?? profile.model}
+                  onValueChange={(model) => void setProfile({ model })}
                   options={modelOptions}
                   aria-label="Model"
                 />
@@ -253,12 +315,27 @@ export function ProvidersPanel() {
                 variant="secondary"
                 icon
                 onClick={() => void loadModels()}
-                disabled={loadingModels}
+                disabled={loadingModels || !canList}
                 aria-label="Refresh the model list"
               >
                 <RefreshCw className={cn(loadingModels && "animate-spin")} />
               </Button>
             </div>
+          }
+        />
+        <SettingRow
+          label="Test"
+          description={<CheckResult check={check} canRun={canList} />}
+          control={
+            <Button
+              variant="secondary"
+              size="md"
+              onClick={() => void runCheck()}
+              disabled={!canList || check.status === "running"}
+            >
+              <Play />
+              {check.status === "running" ? "Testing…" : "Test model"}
+            </Button>
           }
         />
         <SettingRow
@@ -271,18 +348,65 @@ export function ProvidersPanel() {
             </Button>
           }
         />
+      </SettingGroup>
+
+      <div className="mb-8 space-y-3 empty:hidden">
+        {missing ? (
+          <Callout
+            tone="warning"
+            icon={<CircleAlert />}
+            title={`${profile.model} is not in the list`}
+            action={
+              suggestion ? (
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => void setProfile({ model: suggestion.id })}
+                >
+                  Use {suggestion.label}
+                </Button>
+              ) : null
+            }
+          >
+            {active === "ollama"
+              ? `It is not installed on this machine, so corrections will fail. Pick an installed model, or install it with: ollama pull ${profile.model}`
+              : `${meta.label} does not offer it to your key, so corrections will fail. Providers retire older models from time to time. Pick another one above.`}
+          </Callout>
+        ) : null}
+
+        {ollamaUnreachable || ollamaEmpty ? (
+          <OllamaSetup unreachable={ollamaUnreachable} endpoint={endpoint} />
+        ) : null}
+
+        {modelsError && !ollamaUnreachable ? (
+          <Callout tone="warning" icon={<CircleAlert />} title="Could not load the model list">
+            {sentence(modelsError.message)}. {modelsError.remedy}
+          </Callout>
+        ) : null}
+      </div>
+
+      <SettingGroup title="Connection">
         <SettingRow
           label="Endpoint"
           description={
             active === "openAiCompatible"
-              ? "Point this at OpenRouter, Groq, LM Studio or any other compatible server."
-              : "Leave blank to use the provider's default."
+              ? "Point this at OpenRouter, Groq, LM Studio or any other compatible server. Saved when you leave the field."
+              : "Leave blank to use the provider's default. Saved when you leave the field."
           }
           stacked
           control={
             <Input
-              value={profile.baseUrl ?? ""}
-              onChange={(event) => setProfile({ baseUrl: event.target.value || null })}
+              value={endpointDraft}
+              onChange={(event) => setEndpointDraft(event.target.value)}
+              onBlur={() => void commitEndpoint()}
+              onKeyDown={(event) => {
+                if (event.key === "Enter") {
+                  event.preventDefault();
+                  void commitEndpoint();
+                } else if (event.key === "Escape") {
+                  setEndpointDraft(savedEndpoint);
+                }
+              }}
               placeholder={DEFAULT_ENDPOINTS[active]}
               spellCheck={false}
               aria-label="Endpoint"
@@ -291,30 +415,89 @@ export function ProvidersPanel() {
         />
       </SettingGroup>
 
-      {active === "ollama" ? (
+      {active === "ollama" && listed.length > 0 ? (
         <Callout tone="neutral" icon={<Info />} title="Adding another model">
-          ZyntaxAI can only list models already installed on this machine — it does not download
-          them. Pull one from a terminal, then come back to this window and the list refreshes on
-          its own:
-          <code
-            data-selectable
-            className="mt-2 block rounded-md bg-inset px-2.5 py-1.5 font-mono text-xs text-fg"
-          >
-            ollama pull qwen2.5:7b
-          </code>
+          ZyntaxAI lists the models already installed on this machine and does not download them.
+          Pull one from a terminal, then come back to this window and the list refreshes on its
+          own:
+          <Command>ollama pull {OLLAMA_STARTER}</Command>
           <span className="mt-2 block">
-            Smaller models answer faster; larger ones correct better. Browse them with the Model
+            Smaller models answer faster, larger ones correct better. Browse them with the Model
             docs button above.
           </span>
         </Callout>
       ) : null}
-
-      {modelsError ? (
-        <Callout tone="warning" icon={<CircleAlert />} title="Could not load the model list">
-          {modelsError}
-        </Callout>
-      ) : null}
     </Panel>
+  );
+}
+
+function CheckResult({ check, canRun }: { check: Check; canRun: boolean }) {
+  if (!canRun) return <>Save an API key first.</>;
+  if (check.status === "passed") {
+    return (
+      <span className="block text-success" role="status">
+        Works. Answered in {duration(check.result.elapsedMs)}: “{check.result.corrected.trim()}”
+      </span>
+    );
+  }
+  if (check.status === "failed") {
+    return (
+      <span className="block" role="status">
+        <span className="block text-danger">{sentence(check.error.message)}</span>
+        <span className="mt-0.5 block">{check.error.remedy}</span>
+      </span>
+    );
+  }
+  return <>Sends one short sentence with a few typos and shows the answer.</>;
+}
+
+function Command({ children }: { children: ReactNode }) {
+  return (
+    <code
+      data-selectable
+      className="mt-2 block rounded-md bg-inset px-2.5 py-1.5 font-mono text-xs text-fg select-text"
+    >
+      {children}
+    </code>
+  );
+}
+
+function OllamaSetup({ unreachable, endpoint }: { unreachable: boolean; endpoint: string }) {
+  return (
+    <Callout
+      tone="accent"
+      icon={<Info />}
+      title={unreachable ? "Ollama is not running" : "No models installed yet"}
+      action={
+        <Button
+          variant="secondary"
+          size="sm"
+          onClick={() => void openUrl("https://ollama.com/download")}
+        >
+          <Download />
+          Get Ollama
+        </Button>
+      }
+    >
+      {unreachable ? (
+        <p>
+          ZyntaxAI could not reach Ollama at {endpoint}. If Ollama is installed, start it from
+          your start menu or app launcher. If not, set it up like this:
+        </p>
+      ) : (
+        <p>Ollama is running, but it has no model to correct text with yet.</p>
+      )}
+      <ol className="mt-2 list-decimal space-y-2 pl-4">
+        {unreachable ? (
+          <li>Install Ollama from ollama.com/download and open it once.</li>
+        ) : null}
+        <li>
+          Open a terminal (PowerShell on Windows) and download a model. It is a few gigabytes, so this can take a while:
+          <Command>ollama pull {OLLAMA_STARTER}</Command>
+        </li>
+        <li>Come back to this window. The list refreshes and you can pick the model above.</li>
+      </ol>
+    </Callout>
   );
 }
 

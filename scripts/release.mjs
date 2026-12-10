@@ -1,6 +1,5 @@
 #!/usr/bin/env node
 
-
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import fs from "node:fs";
@@ -32,10 +31,8 @@ const OS = { linux: "linux", win32: "windows", darwin: "darwin" }[process.platfo
 if (!ARCH || !OS) fail(`unsupported platform: ${triple ?? `${process.platform}/${process.arch}`}`);
 const TARGET = `${OS}-${ARCH}`;
 
-
 const PATTERNS = {
   linux: { dir: "appimage", ext: ".AppImage" },
-
 
   windows: { dir: "nsis", ext: "-setup.exe" },
   darwin: { dir: "macos", ext: ".app.tar.gz" },
@@ -98,7 +95,6 @@ let manifest = { version, notes: notes ?? "", pub_date: new Date().toISOString()
 
 if (fs.existsSync(manifestPath)) {
   const existing = JSON.parse(fs.readFileSync(manifestPath, "utf8"));
-
 
   if (existing.version === version) {
     manifest = { ...existing, notes: notes ?? existing.notes, platforms: existing.platforms ?? {} };

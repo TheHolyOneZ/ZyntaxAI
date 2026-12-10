@@ -1,12 +1,11 @@
 import { describe, expect, it, vi, afterEach } from "vitest";
-import { cost, count, duration, relativeTime, timestamp } from "./format";
+import { cost, count, duration, relativeTime, sentence, timestamp } from "./format";
 
 describe("count", () => {
   it("shows small numbers exactly", () => {
     expect(count(0)).toBe("0");
     expect(count(9_999)).toBe("9,999");
   });
-
 
   it("compacts large numbers so columns stay narrow", () => {
     const compact = count(1_500_000);
@@ -20,7 +19,6 @@ describe("cost", () => {
   it("shows nothing spent as a clean zero", () => {
     expect(cost(0)).toBe("$0.00");
   });
-
 
   it("keeps precision below a cent", () => {
     expect(cost(0.0004)).toBe("$0.0004");
@@ -70,5 +68,18 @@ describe("timestamp", () => {
     const formatted = timestamp(1_767_268_800);
     expect(formatted).not.toMatch(/^\d+$/);
     expect(formatted.length).toBeGreaterThan(8);
+  });
+});
+
+describe("sentence", () => {
+  it("capitalises an error message from the backend", () => {
+    expect(sentence("the model 'gemini-2.5-flash' is not available")).toBe(
+      "The model 'gemini-2.5-flash' is not available",
+    );
+  });
+
+  it("leaves empty and capitalised text alone", () => {
+    expect(sentence("")).toBe("");
+    expect(sentence("Rate limit reached")).toBe("Rate limit reached");
   });
 });

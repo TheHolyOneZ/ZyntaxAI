@@ -35,7 +35,6 @@ describe("moveItem", () => {
     expect(next.categories[1]!.items).toEqual(["hotkeys", "usage", "about"]);
   });
 
-
   it("does not lose or duplicate an entry moved onto itself", () => {
     const next = moveItem(layout(), "hotkeys", "a", 0);
     expect(all(next).filter((i) => i === "hotkeys")).toHaveLength(1);
@@ -79,7 +78,6 @@ describe("moveCategory", () => {
 });
 
 describe("deleteCategory", () => {
-
   it("rehomes entries into the first surviving category", () => {
     const next = deleteCategory(layout(), "b");
     expect(next.categories).toHaveLength(1);
@@ -122,13 +120,11 @@ describe("moveItemBy (keyboard reordering)", () => {
     expect(next.categories[0]!.items).toEqual(["personas", "hotkeys"]);
   });
 
-
   it("crosses into the next group at its start", () => {
     const next = moveItemBy(layout(), "personas", 1);
     expect(next.categories[0]!.items).toEqual(["hotkeys"]);
     expect(next.categories[1]!.items).toEqual(["personas", "usage", "about"]);
   });
-
 
   it("crosses into the previous group at its end", () => {
     const next = moveItemBy(layout(), "usage", -1);

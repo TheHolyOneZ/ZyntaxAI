@@ -3,7 +3,7 @@ members = ["src-tauri", "crates/*"]
 resolver = "2"
 
 [workspace.package]
-version = "1.0.2"
+version = "1.0.3"
 edition = "2021"
 rust-version = "1.85"
 license = "GPL-3.0-or-later"
@@ -36,14 +36,9 @@ uuid = { version = "1", features = ["v4", "serde"] }
 ts-rs = "10"
 
 [profile.dev]
-# Full debuginfo across this dependency tree (webkit2gtk, gtk, hyper, rustls)
-# costs several gigabytes of build artifacts. Line tables keep panic backtraces
-# pointing at real source locations, which is what we actually use, at a
-# fraction of the size. Switch to `debug = true` if you need a step debugger.
 debug = "line-tables-only"
 
 [profile.dev.package."*"]
-# Dependencies are never stepped through; drop their debuginfo entirely.
 debug = false
 
 [profile.release]

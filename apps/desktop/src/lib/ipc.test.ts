@@ -12,7 +12,6 @@ describe("toFixError", () => {
     expect(toFixError(backendError)).toBe(backendError);
   });
 
-
   it("wraps anything that is not already a FixError", () => {
     const wrapped = toFixError("command not found");
 
@@ -28,7 +27,6 @@ describe("toFixError", () => {
   });
 
   it("does not mistake a partial object for a FixError", () => {
-
     expect(toFixError({ code: "x", message: "y" }).code).toBe("unexpected");
   });
 });

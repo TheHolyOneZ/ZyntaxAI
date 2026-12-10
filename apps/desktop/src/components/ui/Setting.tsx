@@ -1,7 +1,6 @@
 import type { ReactNode } from "react";
 import { cn } from "@/lib/cn";
 
-
 export function SettingGroup({
   title,
   description,
@@ -19,7 +18,7 @@ export function SettingGroup({
         <header className="mb-3">
 
 
-          <h2 className="text-xs font-medium tracking-wide text-muted uppercase">{title}</h2>
+          <h2 className="text-sm font-semibold text-muted">{title}</h2>
           {description ? <p className="mt-1 text-xs text-faint">{description}</p> : null}
         </header>
       ) : null}
@@ -70,7 +69,6 @@ export function SettingRow({
   );
 }
 
-
 export function Panel({
   title,
   description,
@@ -87,7 +85,7 @@ export function Panel({
       <div className="mx-auto max-w-2xl px-8 py-7">
         <header className="mb-7 flex items-start justify-between gap-6">
           <div className="min-w-0">
-            <h1 className="text-lg font-medium text-fg">{title}</h1>
+            <h1 className="text-xl font-semibold tracking-tight text-fg">{title}</h1>
             {description ? (
               <p className="mt-1 text-sm leading-relaxed text-muted">{description}</p>
             ) : null}

@@ -64,8 +64,6 @@ pub fn register(app: &AppHandle, accelerator: &str) -> Result<Hotkey, RegisterEr
     let handle = app.clone();
     manager
         .on_shortcut(shortcut, move |_app, _shortcut, event| {
-
-
             if event.state() == ShortcutState::Released {
                 crate::fix::trigger_from_selection(handle.clone());
             }

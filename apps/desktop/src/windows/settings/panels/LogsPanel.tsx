@@ -5,10 +5,8 @@ import { cn } from "@/lib/cn";
 import { timestamp } from "@/lib/format";
 import { ipc, type LogLine } from "@/lib/ipc";
 
-
 const POLL_MS = 1_000;
 const LIMIT = 500;
-
 
 export function LogsPanel() {
   const [lines, setLines] = useState<LogLine[]>([]);
@@ -95,7 +93,6 @@ export function LogsPanel() {
     </Panel>
   );
 }
-
 
 const LEVEL_TONES: Record<string, string> = {
   ERROR: "text-danger",

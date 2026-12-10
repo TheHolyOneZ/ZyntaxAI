@@ -19,7 +19,10 @@ pub enum ProviderError {
         Some(name) => format!("the model '{name}' is not available"),
         None => "the selected model is not available".to_owned(),
     })]
-    ModelNotFound { model: Option<String> },
+    ModelNotFound {
+        provider: ProviderId,
+        model: Option<String>,
+    },
 
     #[error("{} rejected the request: {message}", .provider.label())]
     BadRequest {
@@ -106,9 +109,16 @@ impl ProviderError {
                          or switch to a different provider."
                     .to_owned(),
             },
+            ProviderError::ModelNotFound {
+                provider: ProviderId::Ollama,
+                model: Some(model),
+            } => format!(
+                "Install it with `ollama pull {model}`, or pick an installed model in Providers \
+                 & models."
+            ),
             ProviderError::ModelNotFound { .. } => {
-                "Pick a different model in Providers & models. The list refreshes from the \
-                 provider."
+                "Pick a different model in Providers & models. Providers retire older models \
+                 from time to time."
                     .to_owned()
             }
             ProviderError::BadRequest { .. } => {
@@ -198,6 +208,7 @@ mod tests {
             },
             ProviderError::RateLimited { retry_after: None },
             ProviderError::ModelNotFound {
+                provider: ProviderId::Gemini,
                 model: Some("nope".to_owned()),
             },
             ProviderError::BadRequest {
@@ -275,6 +286,22 @@ mod tests {
             message: "connection refused".to_owned(),
         };
         assert!(error.remedy().contains("ollama serve"));
+    }
+
+    #[test]
+    fn a_missing_ollama_model_says_how_to_install_it() {
+        let error = ProviderError::ModelNotFound {
+            provider: ProviderId::Ollama,
+            model: Some("qwen3.5:4b".to_owned()),
+        };
+        assert!(error.remedy().contains("ollama pull qwen3.5:4b"));
+
+        let error = ProviderError::ModelNotFound {
+            provider: ProviderId::Gemini,
+            model: Some("gemini-2.5-flash".to_owned()),
+        };
+        assert!(error.remedy().contains("Providers & models"));
+        assert!(!error.remedy().contains("ollama"));
     }
 
     #[test]

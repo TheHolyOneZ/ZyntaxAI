@@ -24,7 +24,6 @@ export interface SidebarEntry<T extends string = string> {
   icon: ComponentType<{ className?: string }>;
 }
 
-
 type Drag = { kind: "entry" | "category"; id: string } | null;
 
 export function Sidebar<T extends string>({
@@ -129,7 +128,6 @@ export function Sidebar<T extends string>({
                             onDrop={(event) => dropOnEntry(event, category.id, index)}
                             onClick={() => onSelect(entry.id)}
 
-
                             onKeyDown={(event) => {
                               if (!event.altKey) return;
                               const delta =
@@ -142,7 +140,6 @@ export function Sidebar<T extends string>({
 
                               event.preventDefault();
                               onLayoutChange(moveItemBy(layout, itemId, delta));
-
 
                               requestAnimationFrame(() => {
                                 document
@@ -314,7 +311,7 @@ function CategoryHeader({
           onClick={onToggle}
           className={cn(
             "mb-1 flex w-full items-center gap-1 rounded-md px-1.5 py-1",
-            "text-2xs font-medium tracking-wide text-faint uppercase",
+            "text-xs font-semibold text-faint",
             "transition-colors duration-fast ease-out hover:text-muted",
             dragging && "opacity-40",
             isDropTarget && "ring-1 ring-accent ring-inset",
@@ -351,7 +348,6 @@ function CategoryHeader({
   );
 }
 
-
 function MenuContent({ children }: { children: ReactNode }) {
   return (
     <ContextMenu.Portal>
@@ -370,7 +366,7 @@ function MenuContent({ children }: { children: ReactNode }) {
 
 function MenuLabel({ children }: { children: ReactNode }) {
   return (
-    <ContextMenu.Label className="px-2 py-1.5 text-2xs font-medium tracking-wide text-faint uppercase">
+    <ContextMenu.Label className="px-2 py-1.5 text-xs font-semibold text-faint">
       {children}
     </ContextMenu.Label>
   );

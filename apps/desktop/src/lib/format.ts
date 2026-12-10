@@ -1,17 +1,13 @@
-
-
 const COMPACT = new Intl.NumberFormat(undefined, {
   notation: "compact",
   maximumFractionDigits: 1,
 });
 const PLAIN = new Intl.NumberFormat();
 
-
 export function count(value: number | bigint): string {
   const n = typeof value === "bigint" ? Number(value) : value;
   return n < 10_000 ? PLAIN.format(n) : COMPACT.format(n);
 }
-
 
 export function cost(value: number): string {
   if (value === 0) return "$0.00";
@@ -19,11 +15,9 @@ export function cost(value: number): string {
   return `$${value.toFixed(2)}`;
 }
 
-
 export function duration(ms: number): string {
   return ms < 1000 ? `${Math.round(ms)}ms` : `${(ms / 1000).toFixed(1)}s`;
 }
-
 
 export function relativeTime(unixSeconds: number | null | undefined): string {
   if (unixSeconds == null) return "never";
@@ -48,10 +42,13 @@ export function relativeTime(unixSeconds: number | null | undefined): string {
   return "just now";
 }
 
-
 export function timestamp(unixSeconds: number): string {
   return new Date(unixSeconds * 1000).toLocaleString(undefined, {
     dateStyle: "medium",
     timeStyle: "short",
   });
+}
+
+export function sentence(text: string): string {
+  return text.length > 0 ? text.charAt(0).toUpperCase() + text.slice(1) : text;
 }

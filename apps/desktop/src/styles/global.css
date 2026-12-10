@@ -1,5 +1,6 @@
 @import "tailwindcss";
-@import "@fontsource-variable/inter";
+@import "@fontsource-variable/atkinson-hyperlegible-next";
+@import "@fontsource-variable/atkinson-hyperlegible-mono";
 @import "./tokens.css";
 
 @layer base {
@@ -18,7 +19,6 @@
   body {
     margin: 0;
 
-
     background-color: transparent;
     color: var(--text);
     font-family: var(--font-sans);
@@ -26,20 +26,16 @@
     line-height: var(--text-sm--line-height);
     font-weight: 400;
 
-
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
     text-rendering: optimizeLegibility;
-    font-feature-settings: "cv05" 1, "cv11" 1, "ss01" 1;
     font-variant-ligatures: contextual;
-
 
     overflow: hidden;
     user-select: none;
     cursor: default;
     -webkit-tap-highlight-color: transparent;
   }
-
 
   .window-shell {
     height: 100%;
@@ -49,12 +45,10 @@
     overflow: hidden;
   }
 
-
   .window-shell[data-maximized="true"] {
     border-radius: 0;
     border-color: transparent;
   }
-
 
   input,
   textarea,
@@ -83,7 +77,6 @@
     cursor: default;
   }
 
-
   :focus {
     outline: none;
   }
@@ -99,7 +92,6 @@
     color: var(--text);
   }
 
-
   [data-numeric] {
     font-variant-numeric: tabular-nums;
     font-feature-settings: "tnum" 1;
@@ -107,8 +99,6 @@
 }
 
 @layer utilities {
-
-
   .scroll-area {
     overflow-y: auto;
     scrollbar-width: thin;
@@ -135,7 +125,6 @@
     background-color: var(--border-strong);
   }
 
-
   .drag-region {
     -webkit-app-region: drag;
     app-region: drag;
@@ -146,7 +135,6 @@
     app-region: no-drag;
   }
 }
-
 
 @media (prefers-reduced-motion: reduce) {
   *,

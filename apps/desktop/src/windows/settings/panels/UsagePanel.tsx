@@ -159,7 +159,7 @@ function PeriodTile({
 
   return (
     <div className="rounded-lg border border-line-subtle bg-surface px-3.5 py-3">
-      <p className="text-2xs font-medium tracking-wide text-muted uppercase">{label}</p>
+      <p className="text-xs font-medium text-muted">{label}</p>
       <p data-numeric className="mt-1.5 text-lg leading-none font-medium text-fg">
         {count(period.summary.fixes)}
       </p>
@@ -226,7 +226,6 @@ function PriceInput({
         min="0"
         value={value}
         onChange={(event) => onChange(event.target.value)}
-
 
         onBlur={onCommit}
         onKeyDown={(event) => event.key === "Enter" && onCommit()}

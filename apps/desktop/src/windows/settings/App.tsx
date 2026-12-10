@@ -8,17 +8,19 @@ import {
   Languages,
   Monitor,
   ArrowUpCircle,
+  CircleAlert,
   Palette,
   ScrollText,
   SlidersHorizontal,
   Users,
+  X,
 } from "lucide-react";
-import { StatusDot, Switch } from "@/components/ui";
+import { Button, Callout, StatusDot, Switch } from "@/components/ui";
 import { Sidebar, type SidebarEntry } from "@/components/ui/Sidebar";
 import { ResizeEdges, Titlebar } from "@/components/ui/Titlebar";
 import { useAppStore } from "@/store/useAppStore";
 import { EVENTS, on, type UpdateInfo } from "@/lib/ipc";
-import { relativeTime } from "@/lib/format";
+import { relativeTime, sentence } from "@/lib/format";
 import { AboutPanel } from "./panels/AboutPanel";
 import { AppearancePanel } from "./panels/AppearancePanel";
 import { BehaviorPanel } from "./panels/BehaviorPanel";
@@ -45,6 +47,9 @@ const SECTIONS = [
 
 type SectionId = (typeof SECTIONS)[number]["id"];
 
+const isSection = (value: string): value is SectionId =>
+  SECTIONS.some((section) => section.id === value);
+
 const PANELS: Record<SectionId, ComponentType> = {
   hotkeys: HotkeysPanel,
   personas: PersonasPanel,
@@ -69,11 +74,12 @@ export function App() {
   const update = useAppStore((state) => state.update);
   const availableUpdate = useAppStore((state) => state.availableUpdate);
   const setAvailableUpdate = useAppStore((state) => state.setAvailableUpdate);
+  const saveError = useAppStore((state) => state.saveError);
+  const clearSaveError = useAppStore((state) => state.clearSaveError);
 
   useEffect(() => {
     void hydrate();
   }, [hydrate]);
-
 
   useEffect(() => {
     const unlisten = on(EVENTS.fixCompleted, () => void refreshStats());
@@ -82,7 +88,6 @@ export function App() {
     };
   }, [refreshStats]);
 
-
   useEffect(() => {
     const unlisten = on(EVENTS.settingsChanged, () => void hydrate());
     return () => {
@@ -90,6 +95,18 @@ export function App() {
     };
   }, [hydrate]);
 
+  useEffect(() => {
+    const unlisten = on<string>(EVENTS.openPanel, (panel) => {
+      if (isSection(panel)) setSection(panel);
+    });
+    return () => {
+      void unlisten.then((off) => off());
+    };
+  }, []);
+
+  useEffect(() => {
+    clearSaveError();
+  }, [section, clearSaveError]);
 
   useEffect(() => {
     const unlisten = on<UpdateInfo>(EVENTS.updateAvailable, setAvailableUpdate);
@@ -97,7 +114,6 @@ export function App() {
       void unlisten.then((off) => off());
     };
   }, [setAvailableUpdate]);
-
 
   useEffect(() => {
     const appWindow = getCurrentWindow();
@@ -115,7 +131,6 @@ export function App() {
     };
   }, []);
 
-
   useEffect(() => {
     const theme = settings?.appearance.theme ?? "system";
     const root = document.documentElement;
@@ -132,7 +147,6 @@ export function App() {
     query.addEventListener("change", apply);
     return () => query.removeEventListener("change", apply);
   }, [settings?.appearance.theme]);
-
 
   useEffect(() => {
     document.documentElement.style.opacity = String((settings?.appearance.opacity ?? 100) / 100);
@@ -154,7 +168,6 @@ export function App() {
             active={section}
             onSelect={setSection}
             onLayoutChange={(sidebar) => void update({ sidebar })}
-
 
             onResetLayout={() => void update({ sidebar: { categories: [] } })}
             footer={
@@ -200,7 +213,34 @@ export function App() {
             }
           />
 
-          <main className="min-w-0 flex-1">{loading ? null : <Panel />}</main>
+          <main className="relative min-w-0 flex-1">
+            {loading ? null : <Panel />}
+            {saveError ? (
+              <div className="absolute inset-x-0 bottom-0 flex justify-center px-8 pb-5">
+                <Callout
+                  tone="danger"
+                  icon={<CircleAlert />}
+                  title="Could not save that change"
+                  className="w-full max-w-2xl shadow-popover"
+                  action={
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      icon
+                      onClick={clearSaveError}
+                      aria-label="Dismiss"
+                    >
+                      <X />
+                    </Button>
+                  }
+                >
+                  <span role="alert">
+                    {sentence(saveError.message)}. {saveError.remedy}
+                  </span>
+                </Callout>
+              </div>
+            ) : null}
+          </main>
         </div>
       </div>
     </>

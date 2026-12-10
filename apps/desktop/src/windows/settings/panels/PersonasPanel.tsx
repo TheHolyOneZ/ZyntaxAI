@@ -40,7 +40,6 @@ export function PersonasPanel() {
     void update({
       customPersonas: settings.customPersonas.filter((p) => p.id !== persona.id),
 
-
       ...(settings.personaId === persona.id ? { personaId: "standard" } : {}),
     });
     setDeleting(null);
@@ -164,8 +163,6 @@ function PersonaRow({
       </button>
 
       {onEdit && onDelete ? (
-
-
         <div className="flex shrink-0 gap-1 opacity-0 transition-opacity duration-fast group-hover:opacity-100 focus-within:opacity-100">
           <Button variant="ghost" size="sm" icon onClick={onEdit} aria-label={`Edit ${persona.name}`}>
             <Pencil />
@@ -199,7 +196,6 @@ function PersonaDialog({
   const [name, setName] = useState("");
   const [instruction, setInstruction] = useState("");
   const [touched, setTouched] = useState(false);
-
 
   const key = `${open}:${persona?.id ?? "new"}`;
   const [lastKey, setLastKey] = useState(key);

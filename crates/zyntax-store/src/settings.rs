@@ -321,7 +321,7 @@ impl AppSettings {
             }
         }
         for profile in &mut self.providers {
-            if profile.model.trim().is_empty() {
+            if profile.model.trim().is_empty() || profile.id.is_retired_model(&profile.model) {
                 profile.model = profile.id.default_model().to_owned();
             }
         }
@@ -470,6 +470,46 @@ mod tests {
         assert_eq!(settings.hotkey, "Ctrl+Alt+Y");
         assert_eq!(settings.speed, Speed::Normal);
         assert_eq!(settings.behavior, BehaviorSettings::default());
+    }
+
+    #[test]
+    fn a_gemini_model_google_shut_down_moves_to_the_current_default() {
+        let (_dir, path) = temp_file();
+        std::fs::write(
+            &path,
+            r#"{"schemaVersion":1,"providers":[{"id":"gemini","baseUrl":null,"model":"gemini-2.5-flash"},{"id":"ollama","baseUrl":null,"model":"qwen3.5:4b"}]}"#,
+        )
+        .unwrap();
+
+        let settings = AppSettings::load(&path).expect("load");
+        let model = |id: ProviderId| {
+            settings
+                .providers
+                .iter()
+                .find(|p| p.id == id)
+                .map(|p| p.model.clone())
+                .unwrap()
+        };
+        assert_eq!(
+            model(ProviderId::Gemini),
+            ProviderId::Gemini.default_model()
+        );
+        assert_eq!(model(ProviderId::Ollama), "qwen3.5:4b");
+    }
+
+    #[test]
+    fn a_gemini_model_that_still_works_is_left_alone() {
+        let mut settings = AppSettings::default();
+        for profile in &mut settings.providers {
+            if profile.id == ProviderId::Gemini {
+                profile.model = "gemini-2.5-flash-lite".to_owned();
+            }
+        }
+        settings.normalize();
+        assert_eq!(
+            settings.active_provider_profile().model,
+            "gemini-2.5-flash-lite"
+        );
     }
 
     #[test]
