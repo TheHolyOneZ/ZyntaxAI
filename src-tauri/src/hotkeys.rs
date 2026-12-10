@@ -1,6 +1,6 @@
 use serde::Serialize;
 use std::str::FromStr;
-use tauri::{AppHandle, Manager};
+use tauri::{AppHandle, Emitter, Manager};
 use tauri_plugin_global_shortcut::{GlobalShortcutExt, Shortcut, ShortcutState};
 use ts_rs::TS;
 use zyntax_platform::{Hotkey, HotkeyBackend};
@@ -123,24 +123,32 @@ fn spawn_portal_session(app: &AppHandle, hotkey: &Hotkey) {
 
     let hotkey = hotkey.clone();
     let requested = hotkey.to_accelerator();
+    let app_id = app.config().identifier.clone();
+    let app_name = app
+        .config()
+        .product_name
+        .clone()
+        .unwrap_or_else(|| "ZyntaxAI".to_owned());
     let bound_handle = app.clone();
+    let failed_handle = app.clone();
     let activate_handle = app.clone();
 
     let task = tauri::async_runtime::spawn(async move {
+        let bound_accelerator = requested.clone();
         let result = zyntax_platform::portal::run(
+            &app_id,
+            &app_name,
             &hotkey,
             move |bound| {
-                *bound_handle
-                    .state::<crate::state::AppState>()
-                    .hotkey_status
-                    .lock()
-                    .expect("hotkey-status lock poisoned") = HotkeyStatus {
-                    accelerator: requested.clone(),
-
-                    display: bound.trigger,
-                    registered: true,
-                    problem: None,
-                };
+                set_status(
+                    &bound_handle,
+                    HotkeyStatus {
+                        accelerator: bound_accelerator,
+                        display: bound.trigger,
+                        registered: true,
+                        problem: None,
+                    },
+                );
             },
             move || crate::fix::trigger_from_selection(activate_handle.clone()),
         )
@@ -148,10 +156,43 @@ fn spawn_portal_session(app: &AppHandle, hotkey: &Hotkey) {
 
         if let Err(err) = result {
             tracing::error!(%err, "the desktop portal could not bind a global shortcut");
+            set_status(
+                &failed_handle,
+                HotkeyStatus {
+                    accelerator: requested.clone(),
+                    display: hotkey.to_string(),
+                    registered: false,
+                    problem: Some(portal_problem(&err)),
+                },
+            );
         }
     });
 
     *state.portal_task.lock().expect("portal-task lock poisoned") = Some(task);
+}
+
+#[cfg(target_os = "linux")]
+fn set_status(app: &AppHandle, status: HotkeyStatus) {
+    *app.state::<crate::state::AppState>()
+        .hotkey_status
+        .lock()
+        .expect("hotkey-status lock poisoned") = status.clone();
+    let _ = app.emit(crate::events::HOTKEY_STATUS, &status);
+}
+
+#[cfg(target_os = "linux")]
+fn portal_problem(err: &zyntax_platform::portal::PortalError) -> String {
+    match err {
+        zyntax_platform::portal::PortalError::Refused => {
+            "Your desktop did not accept the shortcut. Choose Change to ask again, or bind a key \
+             to the command `zyntax fix` in your desktop's keyboard shortcut settings."
+                .to_owned()
+        }
+        zyntax_platform::portal::PortalError::Unavailable(reason) => format!(
+            "Your desktop refused the shortcut ({reason}). Bind a key to the command `zyntax fix` \
+             in your desktop's keyboard shortcut settings instead."
+        ),
+    }
 }
 
 pub fn unregister_all(app: &AppHandle) {

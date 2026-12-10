@@ -15,7 +15,6 @@ zyntax-core = { path = "crates/zyntax-core" }
 zyntax-providers = { path = "crates/zyntax-providers" }
 zyntax-platform = { path = "crates/zyntax-platform" }
 zyntax-store = { path = "crates/zyntax-store" }
-
 anyhow = "1"
 thiserror = "2"
 serde = { version = "1", features = ["derive"] }

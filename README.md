@@ -274,7 +274,7 @@ is allowed to do to another window, so a few things there depend on your composi
 |---|---|---|---|---|
 | Global hotkey | Yes | Yes | Yes | Via the desktop portal, else bind `zyntax fix` yourself |
 | Read your selection | Yes | Needs Accessibility permission | Yes, directly | Where the compositor supports it |
-| Replace text in place | Yes | Needs Accessibility permission | Yes | Needs `wtype` or `ydotool` |
+| Replace text in place | Yes | Needs Accessibility permission | Yes | Needs `ydotool` on KDE Plasma and GNOME, `wtype` or `ydotool` elsewhere |
 | Install updates in place | Yes | Yes | AppImage only | AppImage only |
 
 Where something is unavailable the app says so in **System**, names what to install, and falls back
@@ -283,8 +283,31 @@ to putting the correction on your clipboard. It never fails silently.
 If your compositor has no global-shortcuts portal, bind a key to `zyntax fix` in its own
 configuration and the running instance will pick it up.
 
-macOS is built and tested by CI on every commit but has not yet been run on real hardware; treat it
-as best-effort until it has.
+macOS is built by the release workflow but has not yet been run on real hardware. Treat it as
+best-effort until it has.
+
+### Linux setup
+
+**X11:** nothing to install.
+
+**Wayland on KDE Plasma or GNOME:**
+
+1. Install `ydotool` 1.0 or newer, for example `sudo pacman -S ydotool` on Arch and CachyOS. Check
+   the version your distribution ships: ydotool 0.1 uses a different command format and does not
+   work. `wtype` does not work on these desktops at all.
+2. Start its service: `systemctl --user enable --now ydotool`
+3. Start ZyntaxAI. The first time, your desktop asks you to confirm the shortcut. Accept it, or
+   pick a different key there.
+
+To let the desktop know which app is asking for the shortcut, ZyntaxAI puts a hidden
+`dev.theholyonez.zyntaxai.desktop` file in `~/.local/share/applications`. It does not show up in
+your menu, and ZyntaxAI writes it again at start-up if it is missing.
+
+**Wayland on Sway, Hyprland and other wlroots compositors:** install `wtype` (or `ydotool` as
+above). If the compositor has no global-shortcuts portal, bind a key to `zyntax fix` yourself.
+
+The **System** panel shows what ZyntaxAI found on your desktop. After installing something,
+restart ZyntaxAI so it checks again.
 
 ---
 
